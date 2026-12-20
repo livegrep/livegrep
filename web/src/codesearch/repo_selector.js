@@ -47,34 +47,39 @@ function updateOptions(newOptions) {
     $('#repos').find('option').each(function(){
         currentOptions.push($(this).attr('value'));
     });
-    if (_.isEqual(currentOptions, newOptions)) {
+    // Nested paths can sort between two repositories in the same group.
+    // Compare the options in display order so a refresh keeps the selection.
+    var groups = Object.create(null);
+    newOptions.slice().sort().forEach(function (value) {
+        var group = value.slice(0, value.lastIndexOf('/') + 1);
+        if (!groups[group]) {
+            groups[group] = [];
+        }
+        groups[group].push(value);
+    });
+    var labels = Object.keys(groups);
+    var ordered = [];
+    labels.forEach(function (group) {
+        groups[group].forEach(function (value) { ordered.push(value); });
+    });
+    if (_.isEqual(currentOptions, ordered)) {
         return;
     }
 
-    newOptions.sort();
-
     // Build HTML string in one pass instead of creating DOM elements individually.
     var html = '';
-    var currentGroup = null;
-    for (var i = 0; i < newOptions.length; i++) {
-        var parts = newOptions[i].split('/');
-        var group = parts.slice(0, parts.length - 1).join('/') + '/';
-        var option = parts[parts.length - 1];
-        var value = group + option;
-
-        if (group !== '/' && group !== currentGroup) {
-            if (currentGroup !== null && currentGroup !== '/') {
-                html += '</optgroup>';
-            }
-            currentGroup = group;
+    labels.forEach(function (group) {
+        if (group) {
             html += '<optgroup label="' + escapeHtml(group) + '">';
         }
-
-        html += '<option value="' + escapeHtml(value) + '">' + escapeHtml(option) + '</option>';
-    }
-    if (currentGroup !== null && currentGroup !== '/') {
-        html += '</optgroup>';
-    }
+        groups[group].forEach(function (value) {
+            var option = value.slice(group.length);
+            html += '<option value="' + escapeHtml(value) + '">' + escapeHtml(option) + '</option>';
+        });
+        if (group) {
+            html += '</optgroup>';
+        }
+    });
 
     $('#repos').html(html);
     $('#repos').selectpicker('refresh');
